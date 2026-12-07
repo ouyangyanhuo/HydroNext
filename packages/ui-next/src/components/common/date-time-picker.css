@@ -11,20 +11,88 @@
   color: var(--hydro-text-muted);
 }
 
+.hydro-date-time-picker__segments {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.hydro-date-time-picker__segments:not([data-error], [data-disabled]):focus-within {
+  border-color: var(--hydro-primary);
+}
+
+.hydro-date-time-picker__segment {
+  inline-size: 2.25ch;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: center;
+  outline: none;
+}
+
+.hydro-date-time-picker__segment[data-year] {
+  inline-size: 4.5ch;
+}
+
+.hydro-date-time-picker__segment:focus {
+  background: var(--hydro-primary-soft);
+}
+
+.hydro-date-time-picker__segment::selection {
+  background: var(--hydro-primary-soft);
+  color: var(--hydro-primary-strong);
+}
+
+.hydro-date-time-picker__time-input:not(:disabled) {
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
 .hydro-date-time-picker__heading {
   font-size: var(--mantine-font-size-sm);
   font-weight: var(--hydro-weight-semibold);
   text-align: center;
 }
 
-.hydro-date-time-picker__week,
-.hydro-date-time-picker__time-options {
+.hydro-date-time-picker__drill {
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  border-radius: var(--hydro-radius-md);
+  background: transparent;
+  color: var(--hydro-text);
+}
+
+.hydro-date-time-picker__calendar-view {
+  min-block-size: 15.5rem;
+  animation: hydro-calendar-drill-in 170ms var(--hydro-ease-out);
+}
+
+@keyframes hydro-calendar-drill-in {
+  from { opacity: 0.45; transform: translateY(5px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.hydro-date-time-picker__periods {
   display: grid;
-  gap: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+  padding: 0.375rem 0;
+}
+
+.hydro-date-time-picker__periods .hydro-date-time-picker__option {
+  min-block-size: 3.375rem;
 }
 
 .hydro-date-time-picker__week {
+  display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
   margin-block-start: 3px;
   text-align: center;
 }
@@ -37,19 +105,41 @@
 }
 
 .hydro-date-time-picker__time-label {
-  margin-block-start: 0.25rem;
+  text-align: center;
 }
 
-.hydro-date-time-picker__time-options {
+.hydro-date-time-picker__wheel {
+  --hydro-wheel-row: 2.5rem;
+  --hydro-wheel-height: min(15rem, 52dvh);
   position: relative;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-block-size: min(11rem, 48dvh);
-  padding: 4px;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  overscroll-behavior: contain;
-  border: 1px solid var(--hydro-border);
-  border-radius: var(--hydro-radius-md);
+  block-size: var(--hydro-wheel-height);
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.hydro-date-time-picker__wheel::-webkit-scrollbar {
+  display: none;
+}
+
+/* Allow the final hour or minute to reach the same top slot as the first. */
+.hydro-date-time-picker__wheel::after {
+  content: '';
+  display: block;
+  block-size: max(0px, calc(var(--hydro-wheel-height) - var(--hydro-wheel-row)));
+}
+
+.hydro-date-time-picker__wheel .hydro-date-time-picker__wheel-option {
+  display: block;
+  block-size: var(--hydro-wheel-row);
+  min-block-size: 0;
+  scroll-snap-align: start;
+  font-size: var(--mantine-font-size-md);
+}
+
+.hydro-date-time-picker__wheel .hydro-date-time-picker__wheel-option:focus-visible {
+  outline-offset: -3px;
 }
 
 .hydro-date-time-picker__option {
@@ -96,5 +186,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hydro-date-time-picker__option {
     transition: none;
+  }
+
+  .hydro-date-time-picker__calendar-view {
+    animation: none;
   }
 }

@@ -1055,13 +1055,22 @@ Your browser is too old to display this site correctly. Please upgrade to the la
 # Date and time picker
 Begin Time: 開始時刻
 Choose date: 日付を選択
+Choose month: 月を選択
 Choose time: 時刻を選択
+Choose year: 年を選択
+Day: 日
 Enter a valid date (YYYY-MM-DD).: 有効な日付を YYYY-MM-DD 形式で入力してください。
 'Enter a valid time (HH:mm).': 有効な時刻を HH:mm 形式で入力してください。
 Hour: 時
 Minute: 分
+Month: 月
 Next month: 翌月
+Next year: 翌年
+Next years: 次の年の範囲
 Previous month: 前月
+Previous year: 前年
+Previous years: 前の年の範囲
 This time does not exist in the selected time zone.: このタイムゾーンでは指定の時刻が存在しません。別の時刻を選択してください。
 Timezone: タイムゾーン
 Today: 今日
+Year: 年

@@ -1112,12 +1112,18 @@ Word wrap: 自动换行
 
 # Date and time picker
 Choose date: 选择日期
+Choose month: 选择月份
 Choose time: 选择时间
+Choose year: 选择年份
 Enter a valid date (YYYY-MM-DD).: 请输入有效日期（YYYY-MM-DD）。
 'Enter a valid time (HH:mm).': 请输入有效时间（HH:mm）。
 Hour: 小时
 Minute: 分钟
 Next month: 下个月
+Next year: 下一年
+Next years: 下一组年份
 Previous month: 上个月
+Previous year: 上一年
+Previous years: 上一组年份
 This time does not exist in the selected time zone.: 该时区没有这个时间，请选择其他时间。
 Today: 今天

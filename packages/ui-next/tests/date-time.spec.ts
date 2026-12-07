@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    getZonedDateTime, getZonedDateTimeFormatter, isCalendarDate, isClockTime, resolveZonedDateTime, shiftCalendarDate,
+    clampCalendarDate, getZonedDateTime, getZonedDateTimeFormatter, isCalendarDate, isClockTime, resolveZonedDateTime, shiftCalendarDate,
 } from '../src/utils/date-time.ts';
 
 test('Date and time fields reject invalid dates and allow any minute', () => {
@@ -10,6 +10,11 @@ test('Date and time fields reject invalid dates and allow any minute', () => {
     assert.equal(isCalendarDate('2025-02-29'), false);
     assert.equal(isClockTime('23:57'), true);
     assert.equal(isClockTime('24:00'), false);
+    assert.equal(clampCalendarDate(2026, 12, 32), '2026-12-31');
+    assert.equal(clampCalendarDate(2026, 13, 31), '2026-12-31');
+    assert.equal(clampCalendarDate(2026, 13, 32), '2026-12-31');
+    assert.equal(clampCalendarDate(2024, 2, 31), '2024-02-29');
+    assert.equal(clampCalendarDate(2026, 2, 31), '2026-02-28');
 });
 
 test('Contest wall times use the account zone, including DST transitions', () => {

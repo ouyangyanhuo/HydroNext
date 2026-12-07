@@ -147,7 +147,7 @@ async function enter(input: HTMLInputElement | HTMLTextAreaElement, value: strin
     });
 }
 
-test('DateTimePicker accepts keyboard calendar navigation, arbitrary minutes and manual time entry', async () => {
+test('DateTimePicker edits date segments, steps through year and month views, and scrolls to a time', async () => {
     const { useState } = require('react');
     const { DateTimePicker } = component('../src/components/common/date-time-picker.tsx', {
         '@/components/common/button': {
@@ -159,7 +159,7 @@ test('DateTimePicker accepts keyboard calendar navigation, arbitrary minutes and
         './date-time-picker.css': {},
     });
     function Form() {
-        const [date, setDate] = useState('2024-02-28');
+        const [date, setDate] = useState('');
         const [time, setTime] = useState('18:05');
         return h(DateTimePicker, {
             date: { label: 'Date', value: date, onChange: setDate },
@@ -168,10 +168,43 @@ test('DateTimePicker accepts keyboard calendar navigation, arbitrary minutes and
         });
     }
     const view = await mount(h(MantineProvider, { env: 'test' }, h(Form)));
-    const [date, time] = view.host.querySelectorAll('input');
+    const [year, month, day, time] = view.host.querySelectorAll('input');
+    const keys = async (...strokes: string[]) => {
+        for (const key of strokes) {
+            // eslint-disable-next-line no-await-in-loop -- each digit commits before the next one is entered
+            await act(async () => document.activeElement?.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true })));
+        }
+    };
+    const dateInput = () => `${year.value}-${month.value}-${day.value}`;
     try {
-        assert.equal(date.type, 'text');
-        assert.equal(time.type, 'text');
+        assert.equal(dateInput(), '2024-02-28');
+        assert.equal(time.readOnly, true);
+        await act(async () => year.focus());
+        await keys('2', '0', '2', '6', '-');
+        assert.equal(document.activeElement, month);
+        await keys('1');
+        assert.equal(month.value, '01');
+        await keys('2', '-', '7');
+        assert.equal(dateInput(), '2026-12-07');
+        await act(async () => {
+            month.focus();
+            month.click();
+        });
+        await keys('1', '3', '3', '2');
+        assert.equal(dateInput(), '2026-12-31');
+
+        await act(async () => button('Choose date').click());
+        await act(async () => button('December 2026 · Choose month').click());
+        await act(async () => button('2026 · Choose year').click());
+        await act(async () => button('2024').click());
+        await act(async () => button('Feb').click());
+        const lastDay = document.querySelector<HTMLButtonElement>('[role="grid"] button[tabindex="0"]');
+        assert.equal(lastDay?.textContent, '29');
+        await keys('ArrowLeft');
+        assert.equal(document.activeElement?.textContent, '28');
+        await act(async () => (document.activeElement as HTMLButtonElement).click());
+        assert.equal(dateInput(), '2024-02-28');
+
         await act(async () => button('Choose date').click());
         const selectedDay = document.querySelector<HTMLButtonElement>('[role="grid"] [data-selected]');
         assert.ok(selectedDay);
@@ -183,16 +216,27 @@ test('DateTimePicker accepts keyboard calendar navigation, arbitrary minutes and
         assert.equal(focusedDay?.textContent, '29');
         assert.equal(document.activeElement, focusedDay);
         await act(async () => focusedDay!.click());
-        assert.equal(date.value, '2024-02-29');
+        assert.equal(dateInput(), '2024-02-29');
 
-        await act(async () => button('Choose time').click());
-        const minute = document.querySelectorAll('[role="radiogroup"]')[1];
-        assert.ok(minute);
-        await act(async () => button('57', minute).click());
-        await act(async () => button('Apply').click());
+        await act(async () => time.click());
+        const [hours, minutes] = document.querySelectorAll<HTMLDivElement>('[role="radiogroup"]');
+        assert.equal(hours.children.length, 24);
+        assert.equal(minutes.children.length, 60);
+        for (const [index, option] of Array.from(minutes.children).entries()) {
+            Object.defineProperty(option, 'offsetTop', { value: index * 40 });
+        }
+        await act(async () => {
+            minutes.scrollTop = 57 * 40;
+            minutes.dispatchEvent(new dom.window.Event('scroll'));
+        });
         assert.equal(time.value, '18:57');
-        await enter(time, '23:59');
-        assert.equal(time.value, '23:59');
+        await act(async () => button('23', hours).click());
+        assert.equal(time.value, '23:57');
+        assert.equal(minutes.querySelector('[aria-checked="true"]')?.textContent, '57');
+        await act(async () => button('57', minutes).focus());
+        await keys('ArrowDown', 'Enter');
+        assert.equal(time.value, '23:58');
+        assert.equal(document.querySelector('[role="radiogroup"]'), null);
     } finally {
         await view.close();
     }

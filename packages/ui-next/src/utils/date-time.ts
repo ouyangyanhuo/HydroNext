@@ -3,6 +3,19 @@ const minuteInMs = 60_000;
 
 export const pad2 = (value: number) => String(value).padStart(2, '0');
 
+function daysInMonth(year: number, month: number) {
+  const end = new Date(0);
+  end.setUTCFullYear(year, month, 0);
+  return end.getUTCDate();
+}
+
+export function clampCalendarDate(year: number, month: number, day: number) {
+  const y = Math.min(9999, Math.max(1, year));
+  const m = Math.min(12, Math.max(1, month));
+  const d = Math.min(daysInMonth(y, m), Math.max(1, day));
+  return `${String(y).padStart(4, '0')}-${pad2(m)}-${pad2(d)}`;
+}
+
 export function isCalendarDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
   const date = new Date(`${value}T00:00:00Z`);

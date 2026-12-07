@@ -158,7 +158,9 @@ export default function ContestEditPage() {
   const initialPermission = (tdoc.assign || []).length ? 'assign' : tdoc._code ? 'invite' : 'public';
 
   const [form, setForm] = useState(() => {
-    const begin = getZonedDateTime(Number.isFinite(originalBegin) ? originalBegin : Date.now() + 15 * 60_000, formatter);
+    const now = getZonedDateTime(Date.now(), formatter);
+    const proposed = Number.isFinite(originalBegin) ? getZonedDateTime(originalBegin, formatter) : now;
+    const begin = isNew && proposed.date !== now.date ? now : proposed;
     return {
       title: tdoc.title || '',
       content: tdoc.content || '',
