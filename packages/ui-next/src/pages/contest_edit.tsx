@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContestEditFields } from '@/components/common/addon-slots';
 import { Button } from '@/components/common/button';
 import { DataTable } from '@/components/common/data-table';
+import { DateTimePicker } from '@/components/common/date-time-picker';
 import { PageHeader } from '@/components/common/page-header';
 import { LongSelect, TagMultiSelect } from '@/components/common/select';
 import { MarkdownEditor } from '@/components/editor/markdown-editor';
@@ -16,6 +17,9 @@ import { useBuildUrl } from '@/hooks/use-build-url';
 import { useDomainId } from '@/hooks/use-domain';
 import { useI18n } from '@/hooks/use-i18n';
 import { getUserExtensionFields } from '@/registry/user-fields';
+import {
+  getZonedDateTime, getZonedDateTimeFormatter, isCalendarDate, isClockTime, resolveZonedDateTime,
+} from '@/utils/date-time';
 import { getLangDisplay, LANG_DISPLAY } from '@/utils/lang-display';
 import { formatRequestError as proctorError } from '@/utils/request';
 import { formatUserName } from '@/utils/user-name';
@@ -29,25 +33,6 @@ interface SearchOption {
 }
 
 const EMPTY_MARKDOWN = '<!-- empty -->';
-
-function pad(value: number) {
-  return String(value).padStart(2, '0');
-}
-
-function splitDateTime(value: any) {
-  const date = value ? new Date(value) : new Date(Date.now() + 15 * 60 * 1000);
-  return {
-    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
-  };
-}
-
-function addHours(date: string, time: string, duration: number) {
-  const begin = new Date(`${date}T${time || '00:00'}`);
-  if (Number.isNaN(begin.getTime())) return '';
-  begin.setMinutes(begin.getMinutes() + Number(duration || 0) * 60);
-  return `${begin.getFullYear()}-${pad(begin.getMonth() + 1)}-${pad(begin.getDate())} ${pad(begin.getHours())}:${pad(begin.getMinutes())}`;
-}
 
 function formatSize(size?: number) {
   if (!size) return '0 B';
@@ -166,34 +151,42 @@ export default function ContestEditPage() {
   const domainId = useDomainId();
   const tdoc = args.tdoc || {};
   const isNew = !tdoc.docId;
-  const begin = splitDateTime(args.beginAt || tdoc.beginAt);
+  const timeZone = args.scheduleTimeZone || args.UserContext?.timeZone || 'Asia/Shanghai';
+  const formatter = useMemo(() => getZonedDateTimeFormatter(timeZone), [timeZone]);
+  const originalBegin = new Date(args.beginAt || tdoc.beginAt || '').getTime();
   const rules = args.rules || { acm: 'ACM/ICPC', oi: 'OI', homework: 'Homework' };
   const initialPermission = (tdoc.assign || []).length ? 'assign' : tdoc._code ? 'invite' : 'public';
 
-  const [form, setForm] = useState({
-    title: tdoc.title || '',
-    content: tdoc.content || '',
-    rule: tdoc.rule || Object.keys(rules)[0] || 'acm',
-    beginAtDate: begin.date,
-    beginAtTime: begin.time,
-    duration: Number(args.duration || tdoc.duration || 2),
-    pids: args.pids || (tdoc.pids || []).join(','),
-    maintainer: (tdoc.maintainer || []).join(','),
-    permission: initialPermission,
-    assign: (tdoc.assign || []).join(','),
-    code: tdoc._code || '',
-    langs: (tdoc.langs || []).join(','),
-    rated: tdoc.rated ?? true,
-    autoHide: tdoc.autoHide ?? false,
-    allowViewCode: tdoc.allowViewCode ?? true,
-    allowPrint: tdoc.allowPrint ?? false,
-    keepScoreboardHidden: tdoc.keepScoreboardHidden ?? false,
-    proctorEnabled: tdoc.proctorEnabled ?? false,
-    allowTeam: tdoc.allowTeam ?? false,
-    lock: tdoc.lockAt && tdoc.endAt ? Math.round((new Date(tdoc.endAt).getTime() - new Date(tdoc.lockAt).getTime()) / 60000) : '',
-    contestDuration: tdoc.duration || '',
+  const [form, setForm] = useState(() => {
+    const begin = getZonedDateTime(Number.isFinite(originalBegin) ? originalBegin : Date.now() + 15 * 60_000, formatter);
+    return {
+      title: tdoc.title || '',
+      content: tdoc.content || '',
+      rule: tdoc.rule || Object.keys(rules)[0] || 'acm',
+      beginAtDate: begin.date,
+      beginAtTime: begin.time,
+      duration: Number(args.duration || tdoc.duration || 2),
+      pids: args.pids || (tdoc.pids || []).join(','),
+      maintainer: (tdoc.maintainer || []).join(','),
+      permission: initialPermission,
+      assign: (tdoc.assign || []).join(','),
+      code: tdoc._code || '',
+      langs: (tdoc.langs || []).join(','),
+      rated: tdoc.rated ?? true,
+      autoHide: tdoc.autoHide ?? false,
+      allowViewCode: tdoc.allowViewCode ?? true,
+      allowPrint: tdoc.allowPrint ?? false,
+      keepScoreboardHidden: tdoc.keepScoreboardHidden ?? false,
+      proctorEnabled: tdoc.proctorEnabled ?? false,
+      allowTeam: tdoc.allowTeam ?? false,
+      lock: tdoc.lockAt && tdoc.endAt ? Math.round((new Date(tdoc.endAt).getTime() - new Date(tdoc.lockAt).getTime()) / 60000) : '',
+      contestDuration: tdoc.duration || '',
+    };
   });
   const [loading, setLoading] = useState(false);
+  const [validateSchedule, setValidateSchedule] = useState(false);
+  const beginDateInput = useRef<HTMLInputElement>(null);
+  const beginTimeInput = useRef<HTMLInputElement>(null);
   const [problemOptions, setProblemOptions] = useState<SearchOption[]>(
     () => splitValues(args.pids || (tdoc.pids || []).join(',')).map(
       (id) => ({ value: id, label: `ID ${id}` }),
@@ -214,10 +207,22 @@ export default function ContestEditPage() {
     userSearchSeq.current++;
   }, [domainId]);
 
-  const endAt = useMemo(
-    () => addHours(form.beginAtDate, form.beginAtTime, Number(form.duration)),
-    [form.beginAtDate, form.beginAtTime, form.duration],
+  const scheduledBegin = useMemo(
+    () => resolveZonedDateTime(form.beginAtDate, form.beginAtTime, formatter, originalBegin),
+    [form.beginAtDate, form.beginAtTime, formatter, originalBegin],
   );
+  const endAt = useMemo(() => {
+    if (!scheduledBegin || !Number.isFinite(form.duration) || form.duration <= 0) return '';
+    const timestamp = new Date(scheduledBegin.timestamp + form.duration * 3_600_000).getTime();
+    if (!Number.isFinite(timestamp)) return '';
+    const end = getZonedDateTime(timestamp, formatter);
+    return `${end.date} ${end.time}`;
+  }, [scheduledBegin, form.duration, formatter]);
+  const validBeginDate = isCalendarDate(form.beginAtDate);
+  const validBeginTime = isClockTime(form.beginAtTime);
+  const scheduleTimeError = validBeginDate && validBeginTime && !scheduledBegin
+    ? t('This time does not exist in the selected time zone.')
+    : validateSchedule && !validBeginTime ? t('Enter a valid time (HH:mm).') : undefined;
   const showLock = ['acm', 'ioi'].includes(form.rule);
   const showFlexibleDuration = ['oi', 'ioi', 'ledo', 'strictioi'].includes(form.rule);
   const showHiddenScoreboard = ['oi', 'strictioi'].includes(form.rule);
@@ -367,11 +372,17 @@ export default function ContestEditPage() {
   };
 
   const handleSubmit = async (clone = false) => {
+    if (!scheduledBegin) {
+      setValidateSchedule(true);
+      (validBeginDate ? beginTimeInput : beginDateInput).current?.focus();
+      return;
+    }
     setLoading(true);
     try {
       const body: any = {
         ...form,
         operation: 'update',
+        beginAtOffset: scheduledBegin.offset,
         content: form.content.trim() || EMPTY_MARKDOWN,
         duration: Number(form.duration),
         code: form.permission === 'invite' ? form.code : '',
@@ -449,17 +460,27 @@ export default function ContestEditPage() {
                 onChange={(e) => setForm({ ...form, title: e.currentTarget.value })}
                 required
               />
-              <TextInput
-                label={t('Begin Date')}
-                type="date"
-                value={form.beginAtDate}
-                onChange={(e) => setForm({ ...form, beginAtDate: e.currentTarget.value })}
-              />
-              <TextInput
-                label={t('Begin Time')}
-                type="time"
-                value={form.beginAtTime}
-                onChange={(e) => setForm({ ...form, beginAtTime: e.currentTarget.value })}
+              <DateTimePicker
+                className="sm:col-span-2"
+                getToday={() => getZonedDateTime(Date.now(), formatter).date}
+                date={{
+                  label: t('Begin Date'),
+                  value: form.beginAtDate,
+                  onChange: (value) => setForm((current) => ({ ...current, beginAtDate: value })),
+                  error: validateSchedule && !validBeginDate ? t('Enter a valid date (YYYY-MM-DD).') : undefined,
+                  disabled: loading,
+                  ref: beginDateInput,
+                  required: true,
+                }}
+                time={{
+                  label: t('Begin Time'),
+                  value: form.beginAtTime,
+                  onChange: (value) => setForm((current) => ({ ...current, beginAtTime: value })),
+                  error: scheduleTimeError,
+                  disabled: loading,
+                  ref: beginTimeInput,
+                  required: true,
+                }}
               />
               <NumberInput
                 label={t('Duration (hours)')}
@@ -469,6 +490,7 @@ export default function ContestEditPage() {
                 onChange={(value) => setForm({ ...form, duration: Number(value) || 0 })}
               />
               <TextInput label={t('End Time')} value={endAt} readOnly />
+              <Text size="xs" c="dimmed" className="sm:col-span-4">{t('Timezone')}: {timeZone}</Text>
               <AsyncTagSelect
                 className="sm:col-span-4 hydro-contest-problems"
                 label={t('Problems')}

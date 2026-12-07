@@ -424,6 +424,7 @@ export class ContestEditHandler extends Handler {
             duration: tid ? -beginAt.diff(this.tdoc.endAt, 'hour', true) : 2,
             pids: tid ? this.tdoc.pids.join(',') : '',
             beginAt,
+            scheduleTimeZone: this.user.timeZone,
             page_name: tid ? 'contest_edit' : 'contest_create',
             files: tid ? this.tdoc.files : [],
             proctorPolicyLocked: !!tid && Date.now() >= this.tdoc.beginAt.getTime(),
@@ -453,20 +454,31 @@ export class ContestEditHandler extends Handler {
     @param('allowTeam', Types.Boolean)
     @param('langs', Types.CommaSeperatedArray, true)
     @param('proctorEnabled', Types.Boolean)
+    @param('beginAtOffset', Types.Int, true)
     async postUpdate(
         domainId: string, tid: ObjectId, beginAtDate: string, beginAtTime: string, duration: number,
         title: string, content: string, rule: string, _pids: string, rated = false,
         _code = '', autoHide = false, assign: string[] = [], lock: number = null,
         contestDuration: number = null, maintainer: number[] = [], allowViewCode = false, allowPrint = false,
         keepScoreboardHidden = false, allowTeam = false, langs: string[] = [], proctorEnabled = false,
+        beginAtOffset: number = null,
     ) {
         await checkContestConfig(this.tdoc, proctorEnabled);
         if (!Object.keys(contest.RULES).includes(rule) || contest.RULES[rule].hidden) throw new ValidationError('rule');
         if (autoHide) this.checkPerm(PERM.PERM_EDIT_PROBLEM);
         allowTeam ||= !!this.tdoc?.allowTeam;
         const pids = _pids.replace(/，/g, ',').split(',').map((i) => +i).filter((i) => i);
-        const beginAtMoment = moment.tz(`${beginAtDate} ${beginAtTime}`, this.user.timeZone);
+        const wallTime = `${beginAtDate} ${beginAtTime}`;
+        const wallFormat = 'YYYY-MM-DD HH:mm';
+        if (Math.abs(beginAtOffset) >= 24 * 60) throw new ValidationError('beginAtOffset');
+        const beginAtMoment = beginAtOffset === null
+            ? moment.tz(wallTime, this.user.timeZone)
+            : moment.utc(wallTime, wallFormat, true).subtract(beginAtOffset, 'minutes').tz(this.user.timeZone);
         if (!beginAtMoment.isValid()) throw new ValidationError('beginAtDate', 'beginAtTime');
+        // An offset disambiguates a repeated wall time without trusting a client-supplied time zone.
+        if (beginAtOffset !== null && (beginAtMoment.utcOffset() !== beginAtOffset || beginAtMoment.format(wallFormat) !== wallTime)) {
+            throw new ValidationError('beginAtDate', 'beginAtTime');
+        }
         const endAt = beginAtMoment.clone().add(duration, 'hours').toDate();
         if (beginAtMoment.isSameOrAfter(endAt)) throw new ValidationError('duration');
         const beginAt = beginAtMoment.toDate();

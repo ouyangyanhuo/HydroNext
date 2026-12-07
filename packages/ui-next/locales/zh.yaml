@@ -1109,3 +1109,15 @@ Lines: 行
 Menu: 菜单
 Something went wrong: 出错了
 Word wrap: 自动换行
+
+# Date and time picker
+Choose date: 选择日期
+Choose time: 选择时间
+Enter a valid date (YYYY-MM-DD).: 请输入有效日期（YYYY-MM-DD）。
+'Enter a valid time (HH:mm).': 请输入有效时间（HH:mm）。
+Hour: 小时
+Minute: 分钟
+Next month: 下个月
+Previous month: 上个月
+This time does not exist in the selected time zone.: 该时区没有这个时间，请选择其他时间。
+Today: 今天

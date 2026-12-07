@@ -1,0 +1,100 @@
+.hydro-date-time-picker__panel {
+  max-block-size: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--hydro-surface-raised);
+  border-color: var(--hydro-border);
+  color: var(--hydro-text);
+}
+
+.hydro-date-time-picker__toggle {
+  color: var(--hydro-text-muted);
+}
+
+.hydro-date-time-picker__heading {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--hydro-weight-semibold);
+  text-align: center;
+}
+
+.hydro-date-time-picker__week,
+.hydro-date-time-picker__time-options {
+  display: grid;
+  gap: 3px;
+}
+
+.hydro-date-time-picker__week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-block-start: 3px;
+  text-align: center;
+}
+
+.hydro-date-time-picker__week [role='columnheader'],
+.hydro-date-time-picker__time-label {
+  padding-block: 0.25rem;
+  color: var(--hydro-text-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.hydro-date-time-picker__time-label {
+  margin-block-start: 0.25rem;
+}
+
+.hydro-date-time-picker__time-options {
+  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-block-size: min(11rem, 48dvh);
+  padding: 4px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hydro-border);
+  border-radius: var(--hydro-radius-md);
+}
+
+.hydro-date-time-picker__option {
+  inline-size: 100%;
+  min-block-size: 2.125rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--hydro-radius-sm);
+  background: transparent;
+  color: var(--hydro-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--hydro-duration-fast) var(--hydro-ease-out),
+              color var(--hydro-duration-fast) var(--hydro-ease-out);
+}
+
+.hydro-date-time-picker__option[data-outside] {
+  color: var(--hydro-text-muted);
+}
+
+.hydro-date-time-picker__option[aria-current='date'] {
+  border-color: var(--hydro-border-strong);
+}
+
+@media (hover: hover) {
+  .hydro-date-time-picker__option:hover {
+    background: var(--hydro-surface-muted);
+  }
+}
+
+.hydro-date-time-picker__option[data-selected] {
+  background: var(--hydro-primary-soft);
+  color: var(--hydro-primary-strong);
+  font-weight: var(--hydro-weight-semibold);
+}
+
+.hydro-date-time-picker__option:focus-visible {
+  outline: 2px solid var(--hydro-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hydro-date-time-picker__option {
+    transition: none;
+  }
+}

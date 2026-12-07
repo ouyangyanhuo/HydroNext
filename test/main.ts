@@ -703,6 +703,49 @@ describe('App', () => {
         }
     });
 
+    it('Contest scheduling round-trips the account time zone and validates a repeated hour offset', async () => {
+        const { contest, domain, problem, user } = global.Hydro.model;
+        const { ObjectId } = require('mongodb');
+        const domainId = 'contest-scheduling';
+        const base = `/d/${domainId}/contest`;
+        const originalZone = (await user.getById('system', 2)).timeZone;
+        await domain.add(domainId, 2, 'Contest scheduling', '');
+        await user.setById(2, { timeZone: 'America/New_York' });
+        const pdocId = await problem.add(domainId, 'P1000', 'Schedule test', '', 2, []);
+        const begin = new Date('2026-11-01T06:30:00Z');
+        const end = new Date('2026-11-01T07:30:00Z');
+        const tid = await contest.add(domainId, 'Repeated hour', '', 2, 'acm', begin, end, [pdocId]);
+        const payload = {
+            operation: 'update', beginAtDate: '2026-11-01', beginAtTime: '01:30', beginAtOffset: -300,
+            duration: 1, title: 'Repeated hour', content: '<!-- empty -->', rule: 'acm', pids: String(pdocId),
+        };
+        let clonedId;
+        try {
+            const createArgs = getPageArgs(await agent.get(`${base}/create`).set('Accept', 'application/json').expect(200));
+            const editArgs = getPageArgs(await agent.get(`${base}/${tid}/edit`).set('Accept', 'application/json').expect(200));
+            assert.equal(createArgs.scheduleTimeZone, 'America/New_York');
+            assert.equal(editArgs.beginAt, begin.toISOString());
+            await agent.post(`${base}/${tid}/edit`).set('Accept', 'application/json').send(payload).expect(200);
+            const { body } = await agent.post(`${base}/create`).set('Accept', 'application/json').send(payload).expect(200);
+            assert.ok(body.tid);
+            clonedId = new ObjectId(body.tid);
+            for (const id of [tid, clonedId]) {
+                // eslint-disable-next-line no-await-in-loop
+                const saved = await contest.get(domainId, id);
+                assert.equal(+saved.beginAt, +begin);
+                assert.equal(+saved.endAt, +end);
+            }
+            await agent.post(`${base}/${tid}/edit`).set('Accept', 'application/json')
+                .send({ ...payload, beginAtOffset: 480 }).expect(403);
+        } finally {
+            await contest.del(domainId, tid);
+            if (clonedId) await contest.del(domainId, clonedId);
+            await problem.del(domainId, pdocId);
+            await user.setById(2, { timeZone: originalZone });
+            await domain.del(domainId);
+        }
+    });
+
     it('Pre-start contest records and scoreboard explain the waiting period without weakening live contest permissions', async () => {
         const { contest, domain, user } = global.Hydro.model;
         const { PERM } = require('../packages/hydrooj/src/model/builtin');

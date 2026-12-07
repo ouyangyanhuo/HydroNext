@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 import { after, test } from 'node:test';
 import { getScratchpadDraftScope } from '../src/components/editor/draft-storage.ts';
+import * as dateTime from '../src/utils/date-time.ts';
 import { formatErrorMessage } from '../src/utils/error.ts';
 import * as objectiveAnswers from '../src/utils/objective-answers.ts';
 
@@ -145,6 +146,58 @@ async function enter(input: HTMLInputElement | HTMLTextAreaElement, value: strin
         input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
 }
+
+test('DateTimePicker accepts keyboard calendar navigation, arbitrary minutes and manual time entry', async () => {
+    const { useState } = require('react');
+    const { DateTimePicker } = component('../src/components/common/date-time-picker.tsx', {
+        '@/components/common/button': {
+            ...mocks['@/components/common/button'],
+            ActionIcon: require('@mantine/core').ActionIcon,
+            ButtonBase: 'button',
+        },
+        '@/utils/date-time': dateTime,
+        './date-time-picker.css': {},
+    });
+    function Form() {
+        const [date, setDate] = useState('2024-02-28');
+        const [time, setTime] = useState('18:05');
+        return h(DateTimePicker, {
+            date: { label: 'Date', value: date, onChange: setDate },
+            time: { label: 'Time', value: time, onChange: setTime },
+            getToday: () => '2024-02-28',
+        });
+    }
+    const view = await mount(h(MantineProvider, { env: 'test' }, h(Form)));
+    const [date, time] = view.host.querySelectorAll('input');
+    try {
+        assert.equal(date.type, 'text');
+        assert.equal(time.type, 'text');
+        await act(async () => button('Choose date').click());
+        const selectedDay = document.querySelector<HTMLButtonElement>('[role="grid"] [data-selected]');
+        assert.ok(selectedDay);
+        await act(async () => {
+            selectedDay.focus();
+            selectedDay.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        });
+        const focusedDay = document.querySelector<HTMLButtonElement>('[role="grid"] button[tabindex="0"]');
+        assert.equal(focusedDay?.textContent, '29');
+        assert.equal(document.activeElement, focusedDay);
+        await act(async () => focusedDay!.click());
+        assert.equal(date.value, '2024-02-29');
+
+        await act(async () => button('Choose time').click());
+        const minute = document.querySelectorAll('[role="radiogroup"]')[1];
+        assert.ok(minute);
+        await act(async () => button('57', minute).click());
+        await act(async () => button('Apply').click());
+        assert.equal(time.value, '18:57');
+        await enter(time, '23:59');
+        assert.equal(time.value, '23:59');
+    } finally {
+        await view.close();
+    }
+});
+
 function deferred<T = any>() {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>((done) => { resolve = done; });

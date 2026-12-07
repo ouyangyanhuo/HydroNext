@@ -993,3 +993,15 @@ Lines: 行
 Menu: 選單
 Something went wrong: 發生錯誤
 Word wrap: 自動換行
+
+# Date and time picker
+Choose date: 選擇日期
+Choose time: 選擇時間
+Enter a valid date (YYYY-MM-DD).: 請輸入有效日期（YYYY-MM-DD）。
+'Enter a valid time (HH:mm).': 請輸入有效時間（HH:mm）。
+Hour: 小時
+Minute: 分鐘
+Next month: 下個月
+Previous month: 上個月
+This time does not exist in the selected time zone.: 此時區沒有這個時間，請選擇其他時間。
+Today: 今天

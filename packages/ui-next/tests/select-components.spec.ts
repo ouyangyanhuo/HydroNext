@@ -9,6 +9,7 @@ import { buildSync, transformSync } from 'esbuild';
 import { after, test } from 'node:test';
 import postcss from 'postcss';
 import { mergeSelectClasses, shortSelectDimension } from '../src/components/common/select-styles.ts';
+import * as dateTime from '../src/utils/date-time.ts';
 import * as trainingPlan from '../src/utils/training-plan.ts';
 
 const addonMocks = {
@@ -411,6 +412,7 @@ test('contest errors only notify, problems load on first open, and drag order sa
         '@/components/common/select': { LongSelect, TagMultiSelect },
         '@/components/common/button': { Button: core.Button },
         '@/components/common/data-table': { DataTable: () => null },
+        '@/components/common/date-time-picker': { DateTimePicker: () => null },
         '@/components/common/page-header': { PageHeader: ({ children }: any) => h('header', {}, children) },
         '@/components/feedback/error-banner': { ErrorBanner: ({ message }: any) => (message ? h('div', { role: 'alert' }, message) : null) },
         '@/components/editor/markdown-editor': { MarkdownEditor: () => null },
@@ -420,6 +422,7 @@ test('contest errors only notify, problems load on first open, and drag order sa
         '@/hooks/use-build-url': { useBuildUrl: () => (route: string) => route === 'problem_main' ? '/d/team/p' : '/d/team/contest' },
         '@/hooks/use-domain': { useDomainId: () => 'team' },
         '@/hooks/use-i18n': { useI18n: () => ({ t: (key: string) => key }) },
+        '@/utils/date-time': dateTime,
         '@/utils/request': { formatRequestError: (error: any) => error.message },
         '@/components/common/addon-slots': { ContestEditFields: () => null },
         '@/components/link': { Link: 'a' },
@@ -485,7 +488,11 @@ test('contest errors only notify, problems load on first open, and drag order sa
         await act(async () => finishSearch?.());
         await create.close();
     }
-    args = { tdoc: { docId: 'contest1', title: 'Contest', pids: [1, 2, 3], maintainer: [9] } };
+    args = {
+        beginAt: '2026-12-07T01:00:00Z',
+        scheduleTimeZone: 'Asia/Shanghai',
+        tdoc: { docId: 'contest1', title: 'Contest', pids: [1, 2, 3], maintainer: [9] },
+    };
     dom.reconfigure({ url: 'https://oj.example/d/team/contest/contest1/edit' });
     const view = await mount(pageModule.exports.default, {});
     const pills = () => [...view.host.querySelectorAll('.hydro-contest-problems [data-mantine-pill-index]')] as HTMLElement[];
@@ -519,6 +526,8 @@ test('contest errors only notify, problems load on first open, and drag order sa
         const save = requests.findLast((request) => request.body?.operation === 'update');
         assert.equal(save?.url, 'https://oj.example/d/team/contest/contest1/edit');
         assert.equal(save?.body.pids, '2,1,3');
+        assert.equal(save?.body.beginAtTime, '09:00');
+        assert.equal(save?.body.beginAtOffset, 480);
         assert.equal(view.host.querySelectorAll('.hydro-contest-problems [draggable="true"]').length, 0);
         await act(async () => finishSave?.());
     } finally {

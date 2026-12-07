@@ -1051,3 +1051,16 @@ __langname: 한국어
 'View domain members, assign roles, and manage memberships.': '도메인 멤버 조회, 역할 할당 및 멤버십을 관리합니다.'
 'Visit': '도메인 방문'
 Your browser is too old to display this site correctly. Please upgrade to the latest Chrome, Edge, Firefox or Safari.: 브라우저가 오래되어 이 사이트를 올바르게 표시할 수 없습니다. 최신 Chrome, Edge, Firefox 또는 Safari로 업그레이드하세요.
+
+# Date and time picker
+Choose date: 날짜 선택
+Choose time: 시간 선택
+Enter a valid date (YYYY-MM-DD).: 올바른 날짜를 YYYY-MM-DD 형식으로 입력하세요.
+'Enter a valid time (HH:mm).': 올바른 시간을 HH:mm 형식으로 입력하세요.
+Hour: 시
+Minute: 분
+Next month: 다음 달
+Previous month: 이전 달
+This time does not exist in the selected time zone.: 이 시간대에 해당 시각이 없습니다. 다른 시각을 선택하세요.
+Timezone: 시간대
+Today: 오늘
