@@ -204,6 +204,8 @@ export class JudgeResultCallbackContext {
             const rdoc = await record.reset(this.task.domainId, this.task.rid, false);
             this.ctx.broadcast('record/change', rdoc);
             return task.add(this.task);
+        }).finally(() => {
+            this.resolve(null);
         });
     }
 

@@ -23,7 +23,7 @@ export default (logger, xff, xhost) => async (ctx: KoaContext, next: Next) => {
         files: ctx.request.files as any,
         referer: ctx.request.headers.referer || '',
         json: (ctx.request.headers.accept || '').includes('application/json'),
-        websocket: ctx.request.headers.upgrade === 'websocket',
+        websocket: ctx.state.hydroWebSocket === true,
         get params() {
             return ctx.params;
         },

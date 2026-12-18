@@ -3,10 +3,14 @@ import { ForbiddenError } from '../error';
 import SystemModel from '../model/system';
 import TokenModel from '../model/token';
 import UserModel from '../model/user';
-import { ConnectionHandler } from '../service/server';
+import { ConnectionHandler, Handler } from '../service/server';
 import { Logger } from '../utils';
 
 const logger = new Logger('connection');
+
+function validId(value: unknown) {
+    return value === undefined || typeof value === 'string' || typeof value === 'number';
+}
 
 class WebsocketEventsConnectionManagerHandler extends ConnectionHandler {
     noCheckPermView = true;
@@ -41,11 +45,16 @@ class WebsocketEventsConnectionManagerHandler extends ConnectionHandler {
     }
 
     async message(payload: any) {
+        if (!payload || typeof payload.operation !== 'string'
+            || !validId(payload.request_id) || !validId(payload.subscription_id)
+            || !Array.isArray(payload.channels) || payload.channels.some((channel) => typeof channel !== 'string' || !channel)
+            || (payload.metadata !== undefined
+                && (!payload.metadata || typeof payload.metadata !== 'object' || Array.isArray(payload.metadata)))) return;
         try {
             if (['resume', 'subscribe'].includes(payload.operation)) await this.subscribe(payload);
             if (payload.operation === 'unsubscribe') await this.unsubscribe(payload);
         } catch (e) {
-            logger.error('Failed to process message %o: %o', payload, e);
+            logger.error('Failed to process websocket message: %o', e);
         }
     }
 
@@ -72,7 +81,7 @@ class WebsocketEventsConnectionManagerHandler extends ConnectionHandler {
         }
         // A malformed credential is unauthenticated, never a MongoDB query expression.
         const session = op !== 'resume' && typeof payload.credential === 'string' && payload.credential
-            ? await TokenModel.get(payload.credential, TokenModel.TYPE_SESSION)
+            ? await TokenModel.getSessionByWsTicket(payload.credential) || await TokenModel.get(payload.credential, TokenModel.TYPE_SESSION)
             : null;
         const user = op === 'resume' ? null : await UserModel.getById('system', session?.uid || 0);
         for (const channel of payload.channels || []) {
@@ -109,6 +118,18 @@ class WebsocketEventsConnectionManagerHandler extends ConnectionHandler {
     }
 }
 
+class WebsocketTicketHandler extends Handler {
+    noCheckPermView = true;
+
+    async post() {
+        this.response.addHeader('Cache-Control', 'no-store');
+        this.response.body = {
+            ticket: this.user._id && this.session._id ? await TokenModel.createWsTicket(this.session._id) : null,
+        };
+    }
+}
+
 export function apply(ctx: Context) {
+    ctx.Route('websocket_ticket', '/ws-ticket', WebsocketTicketHandler);
     ctx.Connection('websocket_gateway', '/websocket', WebsocketEventsConnectionManagerHandler);
 }

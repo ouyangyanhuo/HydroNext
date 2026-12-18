@@ -307,11 +307,6 @@ class HomeSecurityHandler extends Handler {
         this.back();
     }
 
-    getAuthnHost() {
-        return system.get('authn.host') && this.request.hostname.includes(system.get('authn.host'))
-            ? system.get('authn.host') : this.request.hostname;
-    }
-
     @requireSudo
     @param('type', Types.Range(['cross-platform', 'platform']))
     async postRegister({ }, type: 'cross-platform' | 'platform') {
@@ -343,10 +338,11 @@ class HomeSecurityHandler extends Handler {
         const verification = await verifyRegistrationResponse({
             response: this.args.result,
             expectedChallenge: this.session.webauthnVerify,
-            expectedOrigin: this.request.headers.origin,
+            expectedOrigin: this.targetOrigin,
             expectedRPID: this.getAuthnHost(),
         }).catch(() => { throw new ValidationError('verify'); });
         if (!verification.verified) throw new ValidationError('verify');
+        this.session.webauthnVerify = null;
         const info = verification.registrationInfo;
         const id = isoBase64URL.toBuffer(info.credential.id);
         if (this.user._authenticators.find((c) => c.credentialID.buffer.toString() === id.toString())) throw new ValidationError('authenticator');

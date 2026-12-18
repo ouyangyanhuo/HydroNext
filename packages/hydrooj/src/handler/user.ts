@@ -11,7 +11,7 @@ import {
     UserNotFoundError, ValidationError, VerifyPasswordError,
 } from '../error';
 import { TokenDoc, User } from '../interface';
-import { isPasswordResetEnabled, isRegistrationEnabled } from '../lib/account-policy';
+import { isPasswordResetEnabled, isRegistrationEnabled, localRedirect } from '../lib/account-policy';
 import avatar from '../lib/avatar';
 import { sendMail } from '../lib/mail';
 import { paginateAcceptedProblems } from '../lib/user-profile-pagination';
@@ -51,6 +51,26 @@ async function successfulAuth(this: Handler, udoc: User) {
     }
 }
 
+function loginRedirect(handler: Handler, redirect: unknown) {
+    const target = localRedirect(redirect, handler.targetOrigin) || localRedirect(handler.request.referer, handler.targetOrigin);
+    return target && !/\/login\/?(?:[?#]|$)/.test(target) ? target : handler.url('homepage');
+}
+
+async function checkLogin(handler: Handler, udoc: User, redirect: string) {
+    if (system.get('system.contestmode') && !udoc.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) {
+        if (udoc._loginip && udoc._loginip !== handler.request.ip) throw new ValidationError('ip');
+        if (system.get('system.contestmode') === 'strict') {
+            const other = await user.coll.findOne({ loginip: handler.request.ip, _id: { $ne: udoc._id } }, { projection: { _id: 1 } });
+            if (other) throw new ValidationError('ip');
+        }
+    }
+    await Promise.all([
+        handler.limitRate('user_login', 60, 30),
+        handler.limitRate('user_login_id', 60, 5, udoc.uname.toLowerCase()),
+        oplog.log(handler, 'user.login', { redirect }),
+    ]);
+}
+
 class UserLoginHandler extends Handler {
     noCheckPermView = true;
 
@@ -58,7 +78,7 @@ class UserLoginHandler extends Handler {
     async get(domainId: string, redirect: string = '') {
         this.response.template = 'user_login.html';
         this.response.body = {
-            redirect,
+            redirect: localRedirect(redirect, this.targetOrigin),
             builtInLogin: system.get('server.login'),
             loginMethods: this.loginMethods,
         };
@@ -80,18 +100,8 @@ class UserLoginHandler extends Handler {
         udoc ||= await user.getByUname(domainId, uname);
         if (judge && !system.get('server.login') && !udoc?.hasPriv(PRIV.PRIV_JUDGE)) throw new BuiltinLoginError();
         if (!udoc) throw new UserNotFoundError(uname);
-        if (system.get('system.contestmode') && !udoc.hasPriv(PRIV.PRIV_EDIT_SYSTEM)) {
-            if (udoc._loginip && udoc._loginip !== this.request.ip) throw new ValidationError('ip');
-            if (system.get('system.contestmode') === 'strict') {
-                const udocs = await user.getMulti({ loginip: this.request.ip, _id: { $ne: udoc._id } }).toArray();
-                if (udocs.length) throw new ValidationError('ip');
-            }
-        }
-        await Promise.all([
-            this.limitRate('user_login', 60, 30),
-            this.limitRate('user_login_id', 60, 5, uname),
-            oplog.log(this, 'user.login', { redirect }),
-        ]);
+        const target = loginRedirect(this, redirect);
+        await checkLogin(this, udoc, target);
         if (udoc.tfa || udoc.authn) {
             if (udoc.tfa && tfa) {
                 if (!verifyTFA(udoc._tfa, tfa)) throw new InvalidTokenError('2FA');
@@ -106,8 +116,7 @@ class UserLoginHandler extends Handler {
         if (!udoc.hasPriv(PRIV.PRIV_USER_PROFILE)) throw new BlacklistedError(uname, udoc.banReason);
         await successfulAuth.call(this, udoc);
         this.session.save = rememberme;
-        this.response.redirect = redirect || ((this.request.referer || '/login').endsWith('/login')
-            ? this.url('homepage') : this.request.referer);
+        this.response.redirect = target;
     }
 }
 
@@ -159,14 +168,10 @@ class UserTFAHandler extends Handler {
 class UserWebauthnHandler extends Handler {
     noCheckPermView = true;
 
-    getAuthnHost() {
-        return system.get('authn.host') && this.request.hostname.includes(system.get('authn.host'))
-            ? system.get('authn.host') : this.request.hostname;
-    }
-
     @param('uname', Types.Username, true)
     @param('login', Types.Boolean)
     async get(domainId: string, uname: string, login: boolean) {
+        if (login && !system.get('server.login')) throw new BuiltinLoginError();
         let allowCredentials = [];
         let uid = 0;
         if (!login) {
@@ -193,6 +198,7 @@ class UserWebauthnHandler extends Handler {
         if (!challenge) throw new ForbiddenError('no-challenge');
         const tdoc = await token.get(challenge, token.TYPE_WEBAUTHN);
         if (!tdoc) throw new InvalidTokenError(token.TYPE_TEXTS[token.TYPE_WEBAUTHN]);
+        if (tdoc.uid === 'login' && !system.get('server.login')) throw new BuiltinLoginError();
         const udoc = await (tdoc.uid === 'login'
             ? (async () => {
                 const u = await user.coll.findOne({ 'authenticators.credentialID': Binary.createFromBase64(result.id) });
@@ -206,7 +212,7 @@ class UserWebauthnHandler extends Handler {
         const verification = await verifyAuthenticationResponse({
             response: result,
             expectedChallenge: challenge,
-            expectedOrigin: this.request.headers.origin,
+            expectedOrigin: this.targetOrigin,
             expectedRPID: this.getAuthnHost(),
             credential: {
                 ...authenticator,
@@ -215,13 +221,16 @@ class UserWebauthnHandler extends Handler {
             },
         }).catch(() => null);
         if (!verification?.verified) throw new ValidationError('authenticator');
+        this.session.challenge = null;
         authenticator.counter = verification.authenticationInfo.newCounter;
         await user.setById(udoc._id, { authenticators: udoc._authenticators });
         if (tdoc.uid === 'login') {
-            await successfulAuth.call(this, await user.getById(domainId, udoc._id));
+            const target = loginRedirect(this, redirect);
+            await checkLogin(this, udoc, target);
+            if (!udoc.hasPriv(PRIV.PRIV_USER_PROFILE)) throw new BlacklistedError(udoc.uname, udoc.banReason);
             await token.del(challenge, token.TYPE_WEBAUTHN);
-            this.response.redirect = redirect || ((this.request.referer || '/login').endsWith('/login')
-                ? this.url('homepage') : this.request.referer);
+            await successfulAuth.call(this, udoc);
+            this.response.redirect = target;
         } else {
             await token.update(challenge, token.TYPE_WEBAUTHN, 60, { verified: true });
             this.back();
@@ -507,7 +516,7 @@ class OauthHandler extends Handler {
     @param('type', Types.Key)
     @param('redirect', Types.String, true)
     async get(domainId: string, type: string, redirect = '') {
-        this.session.oauthRedirect = redirect;
+        this.session.oauthRedirect = localRedirect(redirect, this.targetOrigin);
         await this.ctx.oauth.providers[type]?.get.call(this);
     }
 }

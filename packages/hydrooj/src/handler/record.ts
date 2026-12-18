@@ -403,8 +403,10 @@ export class RecordMainConnectionHandler extends ConnectionHandler {
     }
 
     async message(msg: { rids: string[] }) {
-        if (!(msg.rids instanceof Array)) return;
-        this.watchedRids = new Set(msg.rids.map(String));
+        // ui-next supports 25 or 50 records per page, independent of the legacy page size.
+        if (!Array.isArray(msg?.rids) || !msg.rids.length || msg.rids.length > 100
+            || msg.rids.some((id) => typeof id !== 'string' || !/^[0-9a-f]{24}$/i.test(id))) return;
+        this.watchedRids = new Set(msg.rids);
         const rids = msg.rids.map((id) => new ObjectId(id));
         const rdocs = await record.getMulti(this.args.domainId, { _id: { $in: rids } })
             .project<RecordDoc>(buildProjection(record.PROJECTION_LIST)).toArray();

@@ -137,6 +137,22 @@ describe('App', () => {
             .expect(302)
             .then((res) => res.headers['set-cookie']);
         Root.creditionals = cookie;
+        assert(/^sid=.+; httponly/i.test(cookie.find((i) => i.startsWith('sid='))), 'session cookie should be httpOnly');
+    });
+
+    it('WebSocket ticket', async () => {
+        const { token: TokenModel } = global.Hydro.model;
+        const guest = await supertest.agent(require('hydrooj').httpServer).post('/ws-ticket')
+            .set('Accept', 'application/json').send({}).expect(200);
+        assert(!guest.body.ticket, 'guest should not get a ticket');
+        const { ticket } = await agent.post('/ws-ticket').set('Accept', 'application/json').send({}).expect(200).then((res) => res.body);
+        const session = await TokenModel.getSessionByWsTicket(ticket);
+        assert.strictEqual(session.uid, 2);
+        assert.strictEqual(await TokenModel.get(ticket, TokenModel.TYPE_SESSION), null);
+        await supertest.agent(require('hydrooj').httpServer).post('/ws-ticket').query({ sid: session._id })
+            .set('Accept', 'application/json').send({}).expect(200).expect({ ticket: null });
+        await TokenModel.coll.updateOne({ _id: ticket }, { $set: { expireAt: new Date(0) } });
+        assert.strictEqual(await TokenModel.getSessionByWsTicket(ticket), null);
     });
 
     it('API registered user', async () => {
@@ -350,6 +366,23 @@ describe('App', () => {
             await domain.del(b);
             await user.coll.deleteMany({ _id: { $in: [uid, peer, outsider] } });
             user._deleteUserCache(true);
+        }
+    });
+
+    it('Signed local downloads force active content to download and reject modified signatures', async () => {
+        const { storage } = global.Hydro.model;
+        const path = 'user/2/download-fixture.svg';
+        await storage.put(path, Buffer.from('<svg/>'), 2);
+        try {
+            const url = new URL(await storage.signDownloadLink(path), 'http://localhost');
+            assert.match(url.searchParams.get('secret'), /^[a-f0-9]{64}$/);
+            url.searchParams.delete('filename');
+            await agent.get(url.pathname + url.search).expect(200)
+                .expect('Content-Disposition', /^attachment/).expect('X-Content-Type-Options', 'nosniff');
+            url.searchParams.set('secret', '0'.repeat(64));
+            await agent.get(url.pathname + url.search).expect(403);
+        } finally {
+            await storage.del([path], 2);
         }
     });
 
@@ -1213,6 +1246,10 @@ describe('App', () => {
             const accepted = await subscribe(sessionId);
             assert.deepEqual(accepted.accept, ['message:2']);
             assert.deepEqual(accepted.reject, []);
+            const ticket = await token.createWsTicket(sessionId);
+            assert.deepEqual((await subscribe(ticket)).accept, ['message:2']);
+            await token.del(sessionId, token.TYPE_SESSION);
+            assert.deepEqual((await subscribe(ticket)).reject, ['message']);
         } finally {
             socket.terminate();
             await token.del(sessionId, token.TYPE_SESSION);
@@ -1504,6 +1541,9 @@ describe('App', () => {
         ], 'Description');
         const route = `/d/${domainId}/training/${tid}/edit`;
         try {
+            await training.enroll(domainId, tid, 2);
+            await assert.rejects(training.enroll(domainId, tid, 2), { name: 'TrainingAlreadyEnrollError' });
+            assert.equal((await training.get(domainId, tid)).attend, 1);
             const first = getPageArgs(await agent.get(route).set('Accept', 'application/json').expect(200));
             assert.equal(first.pdict[p1].title, 'First problem');
             assert.equal(first.pdict[p2].pid, 'J0002');

@@ -74,6 +74,12 @@ export function requireSudo(target: any, funcName: string, obj: any) {
 
 export class Handler extends HandlerOriginal {
     domain: DomainDoc;
+
+    getAuthnHost() {
+        const host = system.get('authn.host')?.toLowerCase();
+        const { hostname } = new URL(this.targetOrigin);
+        return host && (hostname === host || hostname.endsWith(`.${host}`)) ? host : hostname;
+    }
 }
 export class ConnectionHandler extends ConnectionHandlerOriginal {
     domain: DomainDoc;

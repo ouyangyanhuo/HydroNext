@@ -22,6 +22,16 @@ test('registration is enabled by default and recovery fails closed until SMTP is
     assert.deepEqual(Object.keys(policy.getAccountCapabilities((key) => mailSettings[key])).sort(), ['passwordResetEnabled', 'registrationEnabled']);
 });
 
+test('login redirects stay on the current origin and preserve domain paths', () => {
+    const origin = 'http://localhost:8888';
+    const path = '/d/team/p/1?mode=code#editor';
+    assert.equal(policy.localRedirect(path, origin), path);
+    assert.equal(policy.localRedirect(origin + path, origin), path);
+    for (const url of ['//other.example', '/a/..//other.example', '/\\other.example', 'https://localhost:8888', 'javascript:alert(1)']) {
+        assert.equal(policy.localRedirect(url, origin), '');
+    }
+});
+
 async function fixture(overrides: Record<string, unknown> = {}) {
     const settings = {
         'server.login': true, 'smtp.verify': true, 'session.unsaved_expire_seconds': 3600, 'server.url': 'https://oj.example/', ...overrides,

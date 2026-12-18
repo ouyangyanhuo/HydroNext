@@ -20,7 +20,7 @@ import base from './base';
 import * as decorators from './decorators';
 import {
     HydroError, InvalidOperationError,
-    MethodNotAllowedError, NotFoundError, UserFacingError,
+    MethodNotAllowedError, NotFoundError, UserFacingError, ValidationError,
 } from './error';
 import type { KnownHandlers } from './interface';
 import { assertRequestOrigin, isAllowedRequestOrigin, requestSourceOrigin, requestTargetOrigin } from './request-origin';
@@ -251,12 +251,16 @@ export class Handler extends HandlerCommon {
         return false;
     }
 
+    get targetOrigin() {
+        return requestTargetOrigin(this.context.protocol, this.request.host, this.ctx.server.config.publicOrigin);
+    }
+
     async init() {
         if (this.allowCors) return;
         assertRequestOrigin({
             method: this.request.method,
             headers: this.request.headers,
-            target: requestTargetOrigin(this.context.protocol, this.request.host, this.ctx.server.config.publicOrigin),
+            target: this.targetOrigin,
             cors: this.ctx.server.config.cors,
             protectSafeMethod: this.protectSafeMethod,
             allowUnattributed: () => this.allowUnattributedRequest(),
@@ -513,11 +517,13 @@ ${c.response.status} ${endTime - startTime}ms ${c.response.length}`);
             });
             socket.pause();
             const KoaContext: any = koa.createContext(request, {} as any);
+            KoaContext.state.hydroWebSocket = true;
             await executeMiddlewareStack(KoaContext, this.wsLayers);
             for (const manager of router.wsStack) {
                 if (manager.accept(socket, request, KoaContext)) return;
             }
             socket.close();
+            socket.resume();
         });
     }
 
@@ -735,11 +741,14 @@ ${c.response.status} ${endTime - startTime}ms ${c.response.length}`);
                         payload = JSON.parse(e.data.toString());
                     } catch (err) {
                         await clean(err);
+                        return;
                     }
                     try {
                         await h.message?.(payload);
                     } catch (err) {
-                        logger.error(err);
+                        if (err instanceof ValidationError) {
+                            logger.warn('Invalid websocket message on %s', h.request.path);
+                        } else logger.error(err);
                     }
                 };
             } else ctx.body = stream;
@@ -758,7 +767,14 @@ ${c.response.status} ${endTime - startTime}ms ${c.response.length}`);
             }
         } catch (e) {
             // error during initialization (prepare, hooks)
-            await clean(unwrapAggregateError(e));
+            try {
+                await clean(unwrapAggregateError(e));
+            } finally {
+                if (layer) {
+                    conn.onmessage = null;
+                    conn.resume();
+                }
+            }
         }
     }
 

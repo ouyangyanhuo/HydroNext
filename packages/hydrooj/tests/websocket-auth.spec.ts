@@ -25,7 +25,7 @@ function fixture() {
         '../service/db': { __esModule: true, default: { collection: () => ({ findOne: async (query: any) => {
             queries.push(query);
             // Model a database that would match an injected query operator.
-            return typeof query._id === 'object' || query._id === 'valid-session' ? { uid: 42 } : null;
+            return typeof query._id === 'object' || (query._id === 'valid-session' && query.tokenType === 0) ? { uid: 42 } : null;
         } }) } },
         '../utils': { ArgMethod: (_target: any, _name: string, descriptor: any) => descriptor },
     }).default;
@@ -34,11 +34,11 @@ function fixture() {
         '../model/system': { __esModule: true, default: { get: () => 'gateway-secret' } },
         '../model/token': { __esModule: true, default: token },
         '../model/user': { __esModule: true, default: { getById: async (_domain: string, uid: number) => ({ _id: uid }) } },
-        '../service/server': { ConnectionHandler: class {} },
+        '../service/server': { ConnectionHandler: class {}, Handler: class {} },
         '../utils': { Logger: class { info() {} } },
     });
     const registry: { Handler?: any } = {};
-    connection.apply({ Connection: (_name: string, _path: string, handler: any) => { registry.Handler = handler; } });
+    connection.apply({ Route() {}, Connection: (_name: string, _path: string, handler: any) => { registry.Handler = handler; } });
     const h = new registry.Handler();
     const replies: any[] = [];
     const enabled: string[] = [];
@@ -79,10 +79,10 @@ test('websocket credentials cannot inject queries; normal subscriptions and trus
     assert.deepEqual(enabled, ['message:42']);
     await h.subscribe({ operation: 'resume', credential: { $ne: null }, channels: ['message:7'] });
     assert.equal(replies.at(-1).operation, 'resume_failed');
-    assert.equal(queries.length, 1);
+    assert.deepEqual(queries.map((q) => q.tokenType), [9, 0]);
     h.request = { headers: { 'x-hydro-websocket-gateway': 'gateway-secret' }, ip: '127.0.0.1' };
     await h.prepare();
     await h.subscribe({ operation: 'resume', channels: ['message:7'] });
     assert.deepEqual(enabled, ['message:42', 'message:7']);
-    assert.equal(queries.length, 1);
+    assert.equal(queries.length, 2);
 });
