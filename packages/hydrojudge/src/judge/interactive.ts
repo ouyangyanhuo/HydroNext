@@ -14,7 +14,7 @@ const judgeCase = (c: NormalizedCase) => async (ctx: Context, ctxSubtask: Contex
     let state: PassInfo = { input: { src: c.input }, state: {}, dispose: () => Promise.resolve() };
     while (true) {
         const [{
-            code, signalled, time, memory,
+            code, signalled, time, memory, status: userStatus, exitOrder,
         }, resInteractor] = await runPiped([
             {
                 execute: ctx.executeUser.execute,
@@ -51,20 +51,37 @@ const judgeCase = (c: NormalizedCase) => async (ctx: Context, ctxSubtask: Contex
         let status: number;
         let score = 0;
         let message: any = pass ? `[Pass ${pass}] ` : '';
-        if (time > c.time) {
+        const timedOut = time > c.time || userStatus === STATUS.STATUS_TIME_LIMIT_EXCEEDED;
+        const runtimeError = (code && code !== 13 /* Broken Pipe */) || (code === 13 && !resInteractor.code);
+        // Older sandboxes omit the order. Never infer it from CPU times or a broken pipe.
+        const interactorFirst = resInteractor.exitOrder === 1 && exitOrder === 2;
+        const result = parse(resInteractor.stderr, c.score, ctx.config.detail);
+        const earlyRejection = interactorFirst && result.status === STATUS.STATUS_WRONG_ANSWER
+            && /^(?:wrong answer |wrong output format |partially correct \(\d|points \d|status\(\d+\))/.test(resInteractor.stderr)
+            && !resInteractor.signalled
+            && ![
+                STATUS.STATUS_TIME_LIMIT_EXCEEDED, STATUS.STATUS_MEMORY_LIMIT_EXCEEDED,
+                STATUS.STATUS_OUTPUT_LIMIT_EXCEEDED, STATUS.STATUS_SYSTEM_ERROR,
+            ].includes(resInteractor.status)
+            && (timedOut || runtimeError);
+        if (timedOut && !earlyRejection) {
             status = STATUS.STATUS_TIME_LIMIT_EXCEEDED;
-        } else if (memory > c.memory * 1024) {
+        } else if (memory > c.memory * 1024 || userStatus === STATUS.STATUS_MEMORY_LIMIT_EXCEEDED) {
             status = STATUS.STATUS_MEMORY_LIMIT_EXCEEDED;
-        } else if ((code && code !== 13/* Broken Pipe */) || (code === 13 && !resInteractor.code)) {
+        } else if (userStatus === STATUS.STATUS_OUTPUT_LIMIT_EXCEEDED) {
+            status = STATUS.STATUS_OUTPUT_LIMIT_EXCEEDED;
+        } else if (runtimeError && !earlyRejection) {
             status = STATUS.STATUS_RUNTIME_ERROR;
             if (ctx.config.detail === 'full') {
                 if (code < 32 && signalled) message = signals[code];
                 else message = { message: `${message}Your program returned {0}.`, params: [code] };
             }
         } else {
-            const result = parse(resInteractor.stderr, c.score, ctx.config.detail);
             status = result.status;
             score = result.score;
+            if (earlyRejection && ctx.config.detail === 'full') {
+                message += `${timedOut ? 'Time limit exceeded' : 'Runtime error'}, but interactor exited first with WA. `;
+            }
             message += result.message;
             if (resInteractor.code && !(resInteractor.stderr || '').trim().length) {
                 message += ` (Interactor exited with code ${resInteractor.code})`;

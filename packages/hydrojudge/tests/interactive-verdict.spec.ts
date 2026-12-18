@@ -26,7 +26,15 @@ const common = { '@hydrooj/common': { STATUS } };
 const testlib = loadSource('../src/testlib.ts', common);
 const testcase = { id: 1, time: 1000, memory: 64, score: 100, input: '/test.in', output: '/test.out' };
 const details = ['full', 'case', 'none'] as const;
+const earlyWa = { exitOrder: 2, interactorOrder: 1, interactorCode: 1, stderr: 'wrong answer rejected', score: 0 };
 const scenarios = [
+    { ...earlyWa, name: 'interactor rejects before user timeout', code: 0, time: 1001, expected: STATUS.STATUS_WRONG_ANSWER },
+    { ...earlyWa, name: 'interactor rejects before user crash', code: 1, expected: STATUS.STATUS_WRONG_ANSWER },
+    { ...earlyWa, name: 'legacy sandbox without exit order', exitOrder: undefined, code: 1, expected: STATUS.STATUS_RUNTIME_ERROR },
+    { ...earlyWa, name: 'user exits first', exitOrder: 1, interactorOrder: 2, code: 1, expected: STATUS.STATUS_RUNTIME_ERROR },
+    { ...earlyWa, name: 'memory limit still applies', code: 1, memory: 65537, expected: STATUS.STATUS_MEMORY_LIMIT_EXCEEDED },
+    { ...earlyWa, name: 'empty interactor output is not a rejection', stderr: '', code: 1, expected: STATUS.STATUS_RUNTIME_ERROR },
+    { ...earlyWa, name: 'incomplete interactor verdict', stderr: 'partially correct ', code: 1, expected: STATUS.STATUS_RUNTIME_ERROR },
     { name: 'nonzero user exit', code: 1, expected: STATUS.STATUS_RUNTIME_ERROR, score: 0 },
     { name: 'user signal', code: 11, signalled: true, expected: STATUS.STATUS_RUNTIME_ERROR, score: 0 },
     { name: 'broken pipe with successful interactor', code: 13, signalled: true, expected: STATUS.STATUS_RUNTIME_ERROR, score: 0 },
@@ -53,12 +61,14 @@ for (const scenario of scenarios) {
                     runPiped: async () => [
                         {
                             code: scenario.code,
+                            exitOrder: scenario.exitOrder,
                             signalled: scenario.signalled ?? false,
                             time: scenario.time ?? 1,
                             memory: scenario.memory ?? 1,
                         },
                         {
                             code: scenario.interactorCode ?? 0,
+                            exitOrder: scenario.interactorOrder,
                             stderr: scenario.stderr ?? 'ok accepted',
                             fileIds: {},
                             [Symbol.asyncDispose]: async () => {},

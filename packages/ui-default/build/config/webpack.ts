@@ -1,7 +1,6 @@
 import fs from 'fs';
 import { dirname, join } from 'path';
 import { sentryWebpackPlugin } from '@sentry/webpack-plugin';
-import { CleanWebpackPlugin } from 'clean-webpack-plugin';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
 import { version as coreJsVersion } from 'core-js/package.json';
 import compat from 'core-js-compat';
@@ -122,6 +121,7 @@ export default async function (env: { watch?: boolean, production?: boolean, mea
       },
     },
     output: {
+      clean: true,
       path: root('public'),
       publicPath: '/', // overwrite in entry.js
       // Workers stay same-origin: classic worker script requests carry no
@@ -283,7 +283,6 @@ export default async function (env: { watch?: boolean, production?: boolean, mea
       chunkIds: env.production ? 'deterministic' : 'named',
     },
     plugins: [
-      new CleanWebpackPlugin(),
       new WebpackBar(),
       new webpack.ProvidePlugin({
         $: 'jquery',

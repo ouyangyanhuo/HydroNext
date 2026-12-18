@@ -27,10 +27,10 @@ Development documentation lives in [`docs/`](docs/), organized by development, i
 
 | Component | Version |
 |---|---|
-| Node.js | `>= 22` |
+| Node.js | `22.24.0` (Docker and `.nvmrc`) |
 | MongoDB | `7` |
 | Yarn | `4` (`packageManager: yarn@4.17.0`) |
-| go-judge (sandbox) | `1.13.3` (pinned and SHA-256 verified in the Docker image) |
+| go-judge (sandbox) | `1.14.0` (pinned and SHA-256 verified in the Docker image) |
 
 ## Quick start
 

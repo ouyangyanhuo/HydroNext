@@ -49,6 +49,7 @@ export interface Parameter {
 
 interface SandboxAdaptedResult extends AsyncDisposable {
     status: number;
+    exitOrder?: number;
     code: number;
     signalled: boolean;
     /** in miliseconds */
@@ -125,6 +126,7 @@ function adaptResult(result: SandboxResult, params: Parameter): SandboxAdaptedRe
     // FIXME: Signalled?
     const ret: SandboxAdaptedResult = {
         status: statusMap.get(result.status) ?? STATUS.STATUS_SYSTEM_ERROR,
+        exitOrder: result.exitOrder,
         signalled: result.status === SandboxStatus.Signalled,
         time: result.time / 1000000 / rate,
         memory: result.memory / 1024,
@@ -159,6 +161,7 @@ function isStringRecord(value: unknown) {
 
 function isValidResult(result: SandboxResult) {
     return result && statusMap.has(result.status)
+        && (result.exitOrder === undefined || (Number.isSafeInteger(result.exitOrder) && result.exitOrder >= 0))
         && Number.isFinite(result.time) && result.time >= 0
         && Number.isFinite(result.memory) && result.memory >= 0
         && Number.isSafeInteger(result.exitStatus) && result.exitStatus >= 0
@@ -244,6 +247,8 @@ export async function versionCheck(reportWarn: (str: string) => void, reportErro
     let sandboxVersion: string;
     let sandboxCgroup: number;
     let sandboxCgroupControllers: string[] | null;
+    let seccomp: boolean;
+    let memorySwapLimitEnabled: boolean;
     let fixSymlinkEscape: boolean;
     try {
         const version = await client.version();
@@ -251,6 +256,8 @@ export async function versionCheck(reportWarn: (str: string) => void, reportErro
         const config = await client.config();
         sandboxCgroup = config.runnerConfig?.cgroupType || 0;
         sandboxCgroupControllers = config.runnerConfig?.cgroupControllers || null;
+        seccomp = config.runnerConfig?.seccomp === true;
+        memorySwapLimitEnabled = config.runnerConfig?.memorySwapLimitEnabled === true;
         fixSymlinkEscape = config.fixSymlinkEscape === true;
     } catch (e) {
         if (e?.code === 'ECONNREFUSED') reportError('Failed to connect to sandbox, please check sandbox_host config and if your sandbox is running.');
@@ -261,6 +268,8 @@ export async function versionCheck(reportWarn: (str: string) => void, reportErro
         reportError('Your sandbox version is vulnerable to symlink escape issue, please upgrade!');
         return false;
     }
+    if (!seccomp) reportWarn('go-judge did not confirm Seccomp protection. Check sandbox isolation.');
+    if (!memorySwapLimitEnabled) reportWarn('go-judge did not confirm swap limits. Memory usage may be underreported.');
     const { osinfo } = await sysinfo.get();
     if (sandboxCgroup === 2) {
         const kernelVersion = osinfo.kernel.match(/^\d+\.\d+\.\d+/)[0];

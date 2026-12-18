@@ -53,6 +53,7 @@ function sandbox({ config = { fixSymlinkEscape: true } as any, results = [result
         ),
         check: () => module.exports.versionCheck((message: string) => warnings.push(message), (message: string) => errors.push(message)),
         errors,
+        warnings,
         deleted,
     };
 }
@@ -67,7 +68,12 @@ for (const flag of [false, undefined, null, 'true', 1]) {
 }
 
 test('sandbox startup accepts confirmed protection and rejects an unavailable service', async () => {
-    assert.equal(await sandbox().check(), true);
+    const legacy = sandbox();
+    assert.equal(await legacy.check(), true);
+    assert.match(legacy.warnings.join(' '), /Seccomp.*swap/);
+    const protectedInstance = sandbox({ config: { fixSymlinkEscape: true, runnerConfig: { seccomp: true, memorySwapLimitEnabled: true } } });
+    assert.equal(await protectedInstance.check(), true);
+    assert.deepEqual(protectedInstance.warnings, []);
     assert.equal(await sandbox({ unavailable: true }).check(), false);
 });
 
@@ -80,6 +86,7 @@ for (const [name, results] of [
     ['missing exit status', [result({ exitStatus: undefined })]],
     ['accepted result with nonzero exit', [result({ exitStatus: 1 })]],
     ['invalid output files', [result({ files: { stdout: 42 } })]],
+    ['invalid exit order', [result({ exitOrder: '2' })]],
     ['invalid cached files', [result({ fileIds: [] })]],
     ['null result', [null]],
     ['missing results', []],
@@ -108,7 +115,8 @@ for (const status of [SandboxStatus.InternalError, SandboxStatus.FileError]) {
 }
 
 test('valid sandbox results retain their output and resource usage', async () => {
-    const [output] = await sandbox({ results: [result({ files: { stdout: 'ok', stderr: '' } })] }).run();
+    const [output] = await sandbox({ results: [result({ exitOrder: 1, files: { stdout: 'ok', stderr: '' } })] }).run();
+    assert.equal(output.exitOrder, 1);
     assert.equal(output.status, STATUS.STATUS_ACCEPTED);
     assert.equal(output.time, 1);
     assert.equal(output.memory, 1);

@@ -15,7 +15,7 @@ export function parse(output: string, fullscore: number, detail: DetailType) {
     } else if (output.startsWith('wrong output format ')) {
         message = output.split('wrong output format ')[1] || '';
         builder = (msg) => `PE ${msg}`;
-    } else if (output.startsWith('partially correct ')) {
+    } else if (output.startsWith('partially correct (')) {
         let p = +output.split('partially correct (')[1].split(')')[0] || 0;
         if (p > 1) p /= 100;
         score = Math.floor(fullscore * p);

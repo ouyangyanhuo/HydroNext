@@ -31,6 +31,11 @@ test('Markdown and sanitized HTML images load lazily without accepting event han
     } finally { dom.window.close(); }
 });
 
+test('Markdown filters invalid language classes while preserving code labels and layout', () => {
+    const output = md.render('<code class="note language-c++ language-cpp17 language- language-x/y language-a=b">sample</code>');
+    assert.match(output, /class="note language-c\+\+ language-cpp17"/);
+});
+
 test('problem statement table tolerates surplus alignment markers without losing cells', () => {
     assert.doesNotMatch(original.render(sample), /<table>/);
     const dom = new JSDOM(md.render(sample));

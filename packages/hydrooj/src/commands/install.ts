@@ -5,7 +5,7 @@ import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { CAC } from 'cac';
 import fs from 'fs-extra';
 import superagent from 'superagent';
-import tar from 'tar';
+import { extract } from 'tar';
 import { extractZip, Logger } from '@hydrooj/utils';
 import { version } from 'hydrooj/package.json';
 import { hydroPath } from '../options';
@@ -21,17 +21,10 @@ try {
 const addonDir = path.join(hydroPath, 'addons');
 const userAgent = `Hydro/${version} Node.js/${process.version.split('v').pop()}`;
 
-function downloadAndExtractTgz(url: string, dest: string) {
-    return new Promise((resolve, reject) => {
-        superagent.get(url)
-            .set('User-Agent', userAgent)
-            .pipe(tar.x({
-                C: dest,
-                strip: 1,
-            }))
-            .on('finish', resolve)
-            .on('error', reject);
-    });
+async function downloadAndExtractTgz(url: string, dest: string) {
+    const response = await fetch(url, { headers: { 'User-Agent': userAgent } });
+    if (!response.ok || !response.body) throw new Error(`Package download failed: HTTP ${response.status}`);
+    await extract({ input: response.body, cwd: dest, strip: 1 });
 }
 async function downloadAndExtractZip(url: string, dest: string) {
     let res;

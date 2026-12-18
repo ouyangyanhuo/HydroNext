@@ -8,6 +8,8 @@
         "hydrooj": "^5.0.7"
     },
     "peerDependenciesMeta": {
-        "@hydrooj/ui-next": { "optional": true }
+        "@hydrooj/ui-next": {
+            "optional": true
+        }
     }
 }

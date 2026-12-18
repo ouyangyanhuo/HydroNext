@@ -234,7 +234,7 @@ export function sortFiles(files: Record<string, any>[] | string[], key = '_id') 
                 weightA = weightsA[pos];
                 weightB = weightsB[pos];
             }
-            return weightA ? 1 : -1;
+            return weightA ? 1 : weightB ? -1 : 0;
         });
     return result.map((x) => (isString ? x.name : (delete x._weights && x)));
 }

@@ -148,6 +148,8 @@ export interface FileError {
  */
 export interface SandboxResult {
     status: SandboxStatus;
+    /** One-based completion order within a grouped run (go-judge >= 1.14). */
+    exitOrder?: number;
     /** contains error message if status is not Accept */
     error?: string;
     /** signal number if status is Signalled, otherwise exit status */

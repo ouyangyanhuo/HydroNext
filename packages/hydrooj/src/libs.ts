@@ -2,12 +2,23 @@ import * as Zip from '@zip.js/zip.js';
 import _AdmZip from 'adm-zip';
 import _ from 'lodash';
 import { ObjectId as ObjectID } from 'mongodb';
+import { ProxyAgent } from 'proxy-agent';
 import Schema from 'schemastery';
 import superagent from 'superagent';
-import proxy from 'superagent-proxy';
 import { Context } from './context';
 
-proxy(superagent);
+declare module 'superagent' {
+    interface Request {
+        proxy(url: string): this;
+    }
+}
+
+// Preserve the plugin API. The agent chooses the transport per request, including redirects.
+Object.assign(superagent.Request.prototype, {
+    proxy(this: superagent.Request, url: string) {
+        return this.agent(new ProxyAgent({ getProxyForUrl: () => url }));
+    },
+});
 
 export * from './interface';
 export { hashFile } from './lib/file-hash';

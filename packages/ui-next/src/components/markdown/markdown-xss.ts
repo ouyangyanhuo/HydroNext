@@ -104,7 +104,7 @@ const htmlFilter = new FilterXSS({
     if (name === 'class') {
       return value
         .split(' ')
-        .filter((className) => allowedClasses.has(className) || className.startsWith('language-'))
+        .filter((className) => allowedClasses.has(className) || /^language-[a-z][a-z0-9_+-]*$/i.test(className))
         .join(' ');
     }
     return safeAttrValue(tag, name, value, cssFilter);

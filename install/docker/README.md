@@ -42,13 +42,13 @@ sudo docker compose ps
 ## 更新评测机
 
 在 `install/docker` 目录执行 `docker compose build oj-judge`，会从当前仓库源码构建 `docker-oj-judge:latest`。
-评测器的生产依赖按 `yarn.lock` 安装，镜像固定使用 go-judge 1.13.3，并对沙箱二进制和仓库指定版本的 testlib 头文件校验 SHA-256。
+后端和评测机镜像均使用 Node.js 22.24.0，并按仓库根目录的 `yarn.lock` 安装依赖。修改依赖时请同步提交锁文件。评测机固定使用 go-judge 1.14.0，并对沙箱二进制和仓库指定版本的 testlib 头文件校验 SHA-256。
 构建成功后，执行 `docker compose up -d --no-deps oj-judge` 应用更新；请在没有正在进行的评测时重建容器。
 
 沙箱 HTTP 接口只监听容器内的 `127.0.0.1:5050`，评测配置和挂载配置以只读方式提供。
 评测器在启动时必须确认沙箱具有符号链接逃逸防护；无法连接或未确认防护时会拒绝接单。
 沙箱响应缺少必要字段、返回未知状态或结果数量不匹配时，会终止本次评测并报告系统错误。
-此镜像支持 amd64 和 arm64；可核对 [go-judge 发行包](https://github.com/criyle/go-judge/releases/tag/v1.13.3)和校验值。
+此镜像支持 amd64 和 arm64；可核对 [go-judge 发行包](https://github.com/criyle/go-judge/releases/tag/v1.14.0)和校验值。升级后请检查评测机启动日志中的 Seccomp 和 swap 提示；告警不会自动修改宿主机配置。
 
 ## 每日维护
 

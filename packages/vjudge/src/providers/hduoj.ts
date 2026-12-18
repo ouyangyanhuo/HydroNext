@@ -2,7 +2,6 @@
 import { PassThrough } from 'stream';
 import { JSDOM } from 'jsdom';
 import charset from 'superagent-charset';
-import proxy from 'superagent-proxy';
 import {
     htmlEncode, Logger, parseMemoryMB, parseTimeMS, randomstring, sleep, STATUS, superagent,
 } from 'hydrooj';
@@ -17,7 +16,6 @@ declare module 'superagent' {
 }
 
 charset(superagent);
-proxy(superagent as any);
 const logger = new Logger('remote/hduoj');
 
 export default class HDUOJProvider extends BasicFetcher implements IBasicProvider {

@@ -1,4 +1,4 @@
-FROM node:22.23.4-bookworm AS dependencies
+FROM node:22.24.0-bookworm AS dependencies
 
 WORKDIR /hydrooj
 
@@ -13,7 +13,7 @@ COPY examples ./examples
 RUN corepack enable && \
     YARN_ENABLE_IMMUTABLE_INSTALLS=true yarn workspaces focus @hydrooj/hydrojudge --production
 
-FROM node:22.23.4-bookworm
+FROM node:22.24.0-bookworm
 
 WORKDIR /hydrooj
 
@@ -50,14 +50,14 @@ RUN apt-get -qq update && \
     ln -s /usr/local/bin/node /usr/bin/node && \
     ln -s /hydrooj/packages/hydrojudge/bin/hydrojudge.js /usr/local/bin/hydrojudge
 
-RUN npm install --global pm2@7.0.4 && \
+RUN npm install --global pm2@7.1.4 && \
     case "${TARGETARCH}" in \
-        amd64) sandbox_sha256=509782f8959987256d99ac6dc8062ec593d776f291401c8e0c28bdc48dcd1880 ;; \
-        arm64) sandbox_sha256=dbc21dfdb9e72a6584b697ea1bb2f29e47349aa3ad8d1d75e70911539b0e03d7 ;; \
+        amd64) sandbox_sha256=b49c711f22dfce6c2d3620ff71eb9bc284de5d474ffe73b286b7ede64d72c634 ;; \
+        arm64) sandbox_sha256=6d2e8ba9573efd3b75366b3c5a1139f35a799f09a7c0a615fb228df072661dba ;; \
         *) echo "Unsupported judge architecture: ${TARGETARCH}" >&2; exit 1 ;; \
     esac && \
     wget --https-only --timeout=30 --tries=3 \
-        "https://github.com/criyle/go-judge/releases/download/v1.13.3/go-judge_1.13.3_linux_${TARGETARCH}" -O /usr/bin/sandbox && \
+        "https://github.com/criyle/go-judge/releases/download/v1.14.0/go-judge_1.14.0_linux_${TARGETARCH}" -O /usr/bin/sandbox && \
     echo "${sandbox_sha256}  /usr/bin/sandbox" | sha256sum --check --strict && \
     chmod +x /usr/bin/sandbox && \
     mkdir -p /hydrooj/packages/hydrojudge/vendor/testlib && \

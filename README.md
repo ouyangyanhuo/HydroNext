@@ -27,10 +27,10 @@ HydroNext 是基于 [hydro-dev/Hydro](https://github.com/hydro-dev/Hydro) 的下
 
 | 组件 | 版本 |
 |---|---|
-| Node.js | `>= 22` |
+| Node.js | `22.24.0`（Docker 和 `.nvmrc`） |
 | MongoDB | `7` |
 | Yarn | `4`（`packageManager: yarn@4.17.0`） |
-| go-judge（评测沙箱） | `1.13.3`（Docker 镜像中已固定版本并校验 SHA-256） |
+| go-judge（评测沙箱） | `1.14.0`（Docker 镜像中已固定版本并校验 SHA-256） |
 
 ## 快速开始
 
